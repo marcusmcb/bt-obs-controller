@@ -4,6 +4,7 @@
 const midi = require('midi');
 require('dotenv').config();
 const { OBSWebSocket } = require('obs-websocket-js');
+const { findMidiPort } = require('./midi-port');
 
 // Set up a new input.
 const input = new midi.Input();
@@ -15,20 +16,23 @@ const OBS_WS_PASSWORD = process.env.OBS_WS_PASSWORD;
 
 // List available MIDI input ports
 console.log('Available MIDI input ports:');
-for (let i = 0; i < input.getPortCount(); i++) {
-  console.log(`${i}: ${input.getPortName(i)}`);
+const portNames = Array.from({ length: input.getPortCount() }, (_, i) => input.getPortName(i));
+portNames.forEach((name, i) => console.log(`${i}: ${name}`));
+if (portNames.length === 0) console.log('(none)');
+
+if (process.argv.includes('--list-midi')) {
+  process.exit(0);
 }
 
-// Change this to the correct port number for your M-Vave controller
-const PORT = 1; // <-- Update this after running once
-
-if (input.getPortCount() === 0) {
-  console.log('No MIDI input devices found.');
+let port;
+try {
+  port = findMidiPort(portNames, process.env.MIDI_INPUT_NAME ?? 'SMC-PAD Pocket');
+  console.log(`\nOpening MIDI port ${port.index}: ${port.name}`);
+  input.openPort(port.index);
+} catch (err) {
+  console.error(`Unable to open MIDI input: ${err.message}`);
   process.exit(1);
 }
-
-console.log(`\nOpening MIDI port ${PORT}: ${input.getPortName(PORT)}`);
-input.openPort(PORT);
 
 // Pad mapping: 4x4 grid, top-left is pad 1
 // Each entry is the MIDI note number for that pad
